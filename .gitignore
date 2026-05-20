@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+bhel_data.db
+uploads/
+master_material_registry.csv
