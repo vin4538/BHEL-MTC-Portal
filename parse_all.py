@@ -79,24 +79,40 @@ def parse_single_mtc(pdf_path: str) -> dict | None:
     # 2. CHEMICAL & MECHANICAL VALUES from Table 2
     #    Find the row whose first cell is "Value" and map sequentially
     # ------------------------------------------------------------------
-    t2 = tables[1]
-    value_row = None
-    for row in t2:
-        first_cell = _clean_cell(row[0]) if row else ""
-        if first_cell == "Value":
-            value_row = row
+    # Parse Compositions and Mechanical Properties Dynamically
+    t2_cleaned = [[" ".join(cell.split()) if cell else "" for cell in row] for row in tables[1]]
+    
+    # 1. Find the element header row (the one containing symbols like C, Mn, Si)
+    # It's usually row index 1, but we locate it dynamically by checking for 'C' or 'Mn'
+    header_row = None
+    for row in t2_cleaned:
+        if any(elem in row for elem in ['C', 'Mn', 'Si', 'Cr']):
+            header_row = row
             break
+            
+    # 2. Find the row containing our target numbers
+    value_row = next((row for row in t2_cleaned if "Value" in row[0]), None)
+    
+    if header_row and value_row:
+        # Clean individual cell strings (takes the last numerical part if stacked)
+        def clean_val(text):
+            parts = text.split()
+            return parts[-1] if parts else ""
 
-    if value_row is None:
-        return None
-
-    # Skip first cell ("Value" label), map remaining cells to columns
-    numeric_cells = value_row[1:]
-    for idx, col_name in enumerate(CHEMICAL_MECHANICAL_COLUMNS):
-        if idx < len(numeric_cells):
-            data[col_name] = _clean_cell(numeric_cells[idx]) or None
-        else:
-            data[col_name] = None
+        # Define exact targets we want to map to our database keys
+        targets = {
+            "C": "C", "Mn": "Mn", "Si": "Si", "S": "S", "P": "P", 
+            "Ni": "Ni", "Cr": "Cr", "Mo": "Mo", 
+            "Yield": "Yield_Strength", "Tensile": "Tensile_Strength", "Elongation": "Elongation"
+        }
+        
+        # Match each column dynamically by scanning the header row elements text
+        for col_idx, col_text in enumerate(header_row):
+            for keyword, db_key in targets.items():
+                # Check if the column header cell mentions our element target keyword
+                if keyword in col_text:
+                    if col_idx < len(value_row):
+                        data[db_key] = clean_val(value_row[col_idx])
 
     return data
 

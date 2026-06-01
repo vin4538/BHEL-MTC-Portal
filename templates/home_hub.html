@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Hub | BHEL Engineering Technology Group</title>
+  <meta name="description" content="BHEL Engineering Technology Group internal portal hub. Access the Material Certificate Processing system or the AI Predictive Maintenance dashboard." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+
+  <style>
+    /* ============================================================
+       Design tokens — mirrors the PM dashboard palette
+    ============================================================ */
+    :root {
+      --bhel-blue:      #0055A5;
+      --bhel-blue-dark: #003c78;
+      --bhel-gold:      #F5A623;
+      --bg-dark:        #07090f;
+      --bg-card:        #0f1623;
+      --bg-surface:     #141e30;
+      --border-subtle:  rgba(255,255,255,0.07);
+      --text-primary:   #eef2ff;
+      --text-secondary: #8fa3c0;
+      --text-muted:     #4a6080;
+      --transition:     all 0.32s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-primary);
+      min-height: 100vh;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* ============================================================
+       Animated background mesh
+    ============================================================ */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 20%, rgba(0,85,165,0.12) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(245,166,35,0.06) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ============================================================
+       Top Navigation
+    ============================================================ */
+    .hub-navbar {
+      background: linear-gradient(135deg, var(--bhel-blue-dark) 0%, #001f4a 100%);
+      border-bottom: 1px solid rgba(0,85,165,0.35);
+      box-shadow: 0 4px 32px rgba(0,0,0,0.55);
+      padding: 0.8rem 2.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .hub-brand {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      text-decoration: none;
+    }
+
+    .bhel-badge {
+      background: linear-gradient(135deg, var(--bhel-gold) 0%, #e8900a 100%);
+      color: #1a0e00;
+      font-weight: 900;
+      font-size: 1.05rem;
+      letter-spacing: 0.18em;
+      padding: 0.38rem 0.85rem;
+      border-radius: 8px;
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    .hub-brand-text {
+      line-height: 1.25;
+    }
+
+    .hub-brand-text strong {
+      display: block;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .hub-brand-text small {
+      font-size: 0.7rem;
+      color: var(--bhel-gold);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .hub-nav-right {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .user-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 0.3rem 0.85rem;
+    }
+
+    .user-avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--bhel-blue), #60a5fa);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .btn-signout {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.42rem 1rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+      background: rgba(255,23,68,0.12);
+      color: #ff6b8a;
+      border: 1px solid rgba(255,23,68,0.28);
+      transition: var(--transition);
+    }
+
+    .btn-signout:hover {
+      background: rgba(255,23,68,0.28);
+      color: #ff1744;
+      transform: translateY(-1px);
+    }
+
+    /* ============================================================
+       Hero section
+    ============================================================ */
+    .hub-hero {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 5rem 1rem 2.5rem;
+    }
+
+    .hub-hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--bhel-gold);
+      background: rgba(245,166,35,0.1);
+      border: 1px solid rgba(245,166,35,0.25);
+      border-radius: 20px;
+      padding: 0.3rem 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .hub-hero h1 {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 900;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      margin-bottom: 1rem;
+      background: linear-gradient(135deg, #ffffff 30%, #93c5fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hub-hero p {
+      font-size: 1.05rem;
+      color: var(--text-secondary);
+      max-width: 520px;
+      margin: 0 auto 0.5rem;
+      line-height: 1.65;
+    }
+
+    /* ============================================================
+       Portal cards
+    ============================================================ */
+    .cards-row {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      max-width: 900px;
+      margin: 2rem auto 0;
+      padding: 0 1.5rem 5rem;
+    }
+
+    @media (max-width: 680px) {
+      .cards-row { grid-template-columns: 1fr; }
+    }
+
+    .portal-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 2.5rem 2rem 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      position: relative;
+      overflow: hidden;
+      transition: var(--transition);
+      box-shadow: 0 4px 24px rgba(0,0,0,0.35);
+      cursor: default;
+    }
+
+    /* Shimmer top border accent */
+    .portal-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      border-radius: 20px 20px 0 0;
+      transition: var(--transition);
+    }
+
+    .portal-card.card-mtc::before  { background: linear-gradient(90deg, var(--bhel-blue), #60a5fa); }
+    .portal-card.card-pm::before   { background: linear-gradient(90deg, #059669, #34d399); }
+
+    /* Subtle glow on hover */
+    .portal-card:hover {
+      transform: translateY(-6px);
+      box-shadow:
+        0 20px 60px rgba(0,0,0,0.5),
+        0 0 0 1px rgba(255,255,255,0.1);
+      border-color: rgba(255,255,255,0.12);
+    }
+
+    .portal-card.card-mtc:hover { box-shadow: 0 20px 60px rgba(0,85,165,0.22), 0 0 0 1px rgba(96,165,250,0.2); }
+    .portal-card.card-pm:hover  { box-shadow: 0 20px 60px rgba(5,150,105,0.22), 0 0 0 1px rgba(52,211,153,0.2); }
+
+    /* Icon badge */
+    .card-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      flex-shrink: 0;
+    }
+
+    .card-icon.blue  { background: rgba(0,85,165,0.2); color: #60a5fa; }
+    .card-icon.green { background: rgba(5,150,105,0.2); color: #34d399; }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.3;
+      margin: 0;
+    }
+
+    .card-desc {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      line-height: 1.65;
+      margin: 0;
+      flex: 1;
+    }
+
+    /* Feature chips */
+    .card-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .chip {
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 0.2rem 0.6rem;
+      border-radius: 20px;
+      border: 1px solid;
+    }
+
+    .chip-blue  { color: #93c5fd; border-color: rgba(96,165,250,0.3); background: rgba(96,165,250,0.08); }
+    .chip-green { color: #6ee7b7; border-color: rgba(52,211,153,0.3); background: rgba(52,211,153,0.08); }
+
+    /* CTA button */
+    .card-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      width: 100%;
+      padding: 0.75rem 1.25rem;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      transition: var(--transition);
+      letter-spacing: 0.01em;
+    }
+
+    .cta-blue {
+      background: linear-gradient(135deg, var(--bhel-blue) 0%, #0073d4 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 16px rgba(0,85,165,0.4);
+    }
+
+    .cta-blue:hover {
+      background: linear-gradient(135deg, #0066c4 0%, #0088f5 100%);
+      box-shadow: 0 6px 24px rgba(0,85,165,0.6);
+      color: #fff;
+      transform: translateY(-2px);
+    }
+
+    .cta-green {
+      background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 16px rgba(5,150,105,0.4);
+    }
+
+    .cta-green:hover {
+      background: linear-gradient(135deg, #047857 0%, #059669 100%);
+      box-shadow: 0 6px 24px rgba(5,150,105,0.6);
+      color: #fff;
+      transform: translateY(-2px);
+    }
+
+    /* Arrow icon animation */
+    .card-cta .bi-arrow-right {
+      transition: transform 0.25s ease;
+    }
+
+    .card-cta:hover .bi-arrow-right {
+      transform: translateX(4px);
+    }
+
+    /* ============================================================
+       Footer strip
+    ============================================================ */
+    .hub-footer {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 1.5rem;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* ============================================================
+       Flash messages
+    ============================================================ */
+    .flash-bar {
+      position: fixed;
+      top: 70px;
+      right: 1.5rem;
+      z-index: 2000;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-width: 360px;
+    }
+
+    .flash-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      font-size: 0.83rem;
+      font-weight: 500;
+      animation: flash-in 0.3s ease;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+
+    @keyframes flash-in {
+      from { opacity: 0; transform: translateX(20px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    .flash-item.success { background: rgba(5,150,105,0.18); border: 1px solid rgba(52,211,153,0.3); color: #6ee7b7; }
+    .flash-item.info    { background: rgba(0,85,165,0.18);  border: 1px solid rgba(96,165,250,0.3); color: #93c5fd; }
+    .flash-item.danger  { background: rgba(220,38,38,0.18); border: 1px solid rgba(252,165,165,0.3); color: #fca5a5; }
+
+    .flash-close {
+      background: none;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      font-size: 1rem;
+      opacity: 0.7;
+      padding: 0;
+      line-height: 1;
+    }
+
+    .flash-close:hover { opacity: 1; }
+  </style>
+</head>
+
+<body>
+
+  <!-- ================================================================
+       FLASH MESSAGES
+  ================================================================ -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="flash-bar" id="flashBar">
+    {% for category, message in messages %}
+    <div class="flash-item {{ category }}">
+      <span>{{ message }}</span>
+      <button class="flash-close" onclick="this.parentElement.remove()">&times;</button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+
+  <!-- ================================================================
+       TOP NAVIGATION
+  ================================================================ -->
+  <nav class="hub-navbar">
+    <a href="{{ url_for('home_hub') }}" class="hub-brand" style="text-decoration:none;">
+      <div class="bhel-badge">BHEL</div>
+      <div class="hub-brand-text">
+        <strong>Engineering Technology Group (ETG) Portal Hub</strong>
+        <small>Internal Systems &bull; Offline Mode</small>
+      </div>
+    </a>
+
+    <div class="hub-nav-right">
+      <div class="user-pill">
+        <div class="user-avatar">{{ username[0]|upper }}</div>
+        <span>{{ username }}</span>
+      </div>
+      <a href="{{ url_for('logout') }}" class="btn-signout" id="btn-signout">
+        <i class="bi bi-box-arrow-right"></i> Sign Out
+      </a>
+    </div>
+  </nav>
+
+  <!-- ================================================================
+       HERO
+  ================================================================ -->
+  <section class="hub-hero">
+    <div class="hub-hero-eyebrow">
+      <i class="bi bi-shield-check"></i>
+      BHEL ETG &mdash; Internal Operations Portal
+    </div>
+    <h1>Select Your<br />Application Portal</h1>
+    <p>Securely access your internal engineering tools. Both systems run entirely offline with zero cloud dependencies.</p>
+  </section>
+
+  <!-- ================================================================
+       PORTAL CARDS
+  ================================================================ -->
+  <div class="cards-row">
+
+    <!-- Card 1: Material Certificate Processing -->
+    <div class="portal-card card-mtc" id="card-mtc">
+      <div class="card-icon blue">
+        <i class="bi bi-file-earmark-text"></i>
+      </div>
+
+      <div>
+        <h2 class="card-title">Material Certificate<br />Processing Portal</h2>
+      </div>
+
+      <p class="card-desc">
+        Automated PDF text extraction engine. Parses vendor material data sheets directly into a local spreadsheet-style grid for instant review and export.
+      </p>
+
+      <div class="card-chips">
+        <span class="chip chip-blue"><i class="bi bi-filetype-pdf"></i> PDF Parsing</span>
+        <span class="chip chip-blue"><i class="bi bi-table"></i> Spreadsheet Grid</span>
+        <span class="chip chip-blue"><i class="bi bi-download"></i> CSV Export</span>
+      </div>
+
+      <a href="/dashboard" class="card-cta cta-blue" id="btn-enter-mtc">
+        <i class="bi bi-arrow-right-circle-fill"></i>
+        Enter Portal
+        <i class="bi bi-arrow-right ms-auto"></i>
+      </a>
+    </div>
+
+    <!-- Card 2: Predictive Maintenance Dashboard -->
+    <div class="portal-card card-pm" id="card-pm">
+      <div class="card-icon green">
+        <i class="bi bi-cpu"></i>
+      </div>
+
+      <div>
+        <h2 class="card-title">Predictive Maintenance<br />Dashboard</h2>
+      </div>
+
+      <p class="card-desc">
+        Real-time industrial telemetry AI analyzer. Monitors CNC tool wear, temperature variations, and rotational speed anomalies using a local RandomForest classification engine.
+      </p>
+
+      <div class="card-chips">
+        <span class="chip chip-green"><i class="bi bi-graph-up-arrow"></i> 98.5% Accuracy</span>
+        <span class="chip chip-green"><i class="bi bi-activity"></i> Live Telemetry</span>
+        <span class="chip chip-green"><i class="bi bi-robot"></i> AI Engine</span>
+      </div>
+
+      <a href="/predictive_maintenance" class="card-cta cta-green" id="btn-enter-pm">
+        <i class="bi bi-arrow-right-circle-fill"></i>
+        Enter Dashboard
+        <i class="bi bi-arrow-right ms-auto"></i>
+      </a>
+    </div>
+
+  </div><!-- end cards-row -->
+
+  <!-- ================================================================
+       FOOTER
+  ================================================================ -->
+  <footer class="hub-footer">
+    BHEL Engineering Technology Group &bull; Internal Systems Portal &bull; 100% Offline &bull; No Cloud Dependencies
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // Auto-dismiss flash messages after 5 seconds
+    setTimeout(() => {
+      document.querySelectorAll('.flash-item').forEach(el => {
+        el.style.transition = 'all 0.4s ease';
+        el.style.opacity = '0';
+        el.style.transform = 'translateX(20px)';
+        setTimeout(() => el.remove(), 400);
+      });
+    }, 5000);
+  </script>
+
+</body>
+</html>

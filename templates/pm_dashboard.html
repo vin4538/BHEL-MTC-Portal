@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CNC Predictive Maintenance | BHEL MTC Portal</title>
+  <meta name="description" content="AI-powered CNC tool wear and machine health monitoring dashboard for BHEL. Real-time predictive maintenance using RandomForest classification on live telemetry inputs." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+
+  <style>
+    /* ============================================================
+       Design System Tokens
+    ============================================================ */
+    :root {
+      --bhel-blue:      #0055A5;
+      --bhel-blue-dark: #003c78;
+      --bhel-gold:      #F5A623;
+      --pm-green:       #00e676;
+      --pm-green-dark:  #00c853;
+      --pm-red:         #ff1744;
+      --pm-red-dark:    #d50000;
+      --bg-dark:        #0a0e1a;
+      --bg-card:        #111827;
+      --bg-surface:     #1a2235;
+      --bg-input:       #1e2d42;
+      --border-subtle:  rgba(255,255,255,0.08);
+      --text-primary:   #f0f4ff;
+      --text-secondary: #8fa3c0;
+      --text-muted:     #4a6080;
+      --glow-blue:      0 0 30px rgba(0, 85, 165, 0.4);
+      --glow-green:     0 0 40px rgba(0, 230, 118, 0.35);
+      --glow-red:       0 0 40px rgba(255, 23, 68, 0.45);
+      --radius-lg:      16px;
+      --radius-xl:      24px;
+      --transition:     all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* ============================================================
+       Global Reset & Base
+    ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-primary);
+      min-height: 100vh;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* ============================================================
+       Top Navigation
+    ============================================================ */
+    .pm-navbar {
+      background: linear-gradient(135deg, var(--bhel-blue-dark) 0%, #001f4a 100%);
+      border-bottom: 1px solid rgba(0, 85, 165, 0.4);
+      box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+      padding: 0.75rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .navbar-brand-group {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .bhel-logo-badge {
+      background: linear-gradient(135deg, var(--bhel-gold) 0%, #e8900a 100%);
+      color: #1a1000;
+      font-weight: 800;
+      font-size: 1.1rem;
+      letter-spacing: 0.15em;
+      padding: 0.4rem 0.9rem;
+      border-radius: 8px;
+      user-select: none;
+    }
+
+    .navbar-title-group h1 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0;
+      line-height: 1.2;
+    }
+
+    .navbar-title-group small {
+      font-size: 0.72rem;
+      color: var(--bhel-gold);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .navbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.45rem 1rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .nav-btn-outline {
+      background: rgba(255,255,255,0.07);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .nav-btn-outline:hover {
+      background: rgba(255,255,255,0.14);
+      color: var(--text-primary);
+      transform: translateY(-1px);
+    }
+
+    .nav-btn-danger {
+      background: rgba(255, 23, 68, 0.15);
+      color: #ff6b8a;
+      border: 1px solid rgba(255, 23, 68, 0.3);
+    }
+
+    .nav-btn-danger:hover {
+      background: rgba(255, 23, 68, 0.3);
+      color: #ff1744;
+      transform: translateY(-1px);
+    }
+
+    .user-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      padding: 0.3rem 0.7rem;
+      background: rgba(255,255,255,0.05);
+      border-radius: 20px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* ============================================================
+       Status Bar
+    ============================================================ */
+    .pm-status-bar {
+      background: linear-gradient(90deg, rgba(0,85,165,0.15) 0%, rgba(0,0,0,0) 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0.6rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 2rem;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--pm-green);
+      box-shadow: 0 0 8px var(--pm-green);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+
+    .status-dot.error { background: var(--pm-red); box-shadow: 0 0 8px var(--pm-red); animation: none; }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+
+    /* ============================================================
+       Main Layout
+    ============================================================ */
+    .pm-main {
+      padding: 2rem;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    .pm-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      align-items: start;
+    }
+
+    @media (max-width: 992px) {
+      .pm-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ============================================================
+       Panel Card Base
+    ============================================================ */
+    .pm-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+    }
+
+    .panel-header {
+      padding: 1.5rem 2rem 1rem;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .panel-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      flex-shrink: 0;
+    }
+
+    .panel-icon.blue  { background: rgba(0, 85, 165, 0.25); color: #60a5fa; }
+    .panel-icon.amber { background: rgba(245, 166, 35, 0.2); color: var(--bhel-gold); }
+
+    .panel-header h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .panel-header p {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      margin: 0.15rem 0 0;
+    }
+
+    .panel-body {
+      padding: 1.75rem 2rem;
+    }
+
+    /* ============================================================
+       Sensor Sliders
+    ============================================================ */
+    .sensor-group {
+      margin-bottom: 1.6rem;
+    }
+
+    .sensor-group:last-child { margin-bottom: 0; }
+
+    .sensor-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 0.55rem;
+    }
+
+    .sensor-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: 0.03em;
+    }
+
+    .sensor-value-display {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--bhel-gold);
+      background: rgba(245, 166, 35, 0.1);
+      padding: 0.15rem 0.55rem;
+      border-radius: 6px;
+      border: 1px solid rgba(245, 166, 35, 0.25);
+      min-width: 70px;
+      text-align: center;
+    }
+
+    .sensor-range-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-top: 0.3rem;
+    }
+
+    /* Custom range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: linear-gradient(90deg, var(--bhel-blue) 0%, var(--bg-input) 0%);
+      border-radius: 3px;
+      outline: none;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #60a5fa, var(--bhel-blue));
+      border: 3px solid var(--bg-card);
+      box-shadow: 0 0 0 2px var(--bhel-blue), 0 4px 12px rgba(0, 85, 165, 0.5);
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    input[type="range"]:hover::-webkit-slider-thumb {
+      box-shadow: 0 0 0 3px var(--bhel-blue), 0 4px 16px rgba(0, 85, 165, 0.7);
+      transform: scale(1.15);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #60a5fa, var(--bhel-blue));
+      border: 3px solid var(--bg-card);
+      cursor: pointer;
+    }
+
+    /* Number input companion */
+    .sensor-input-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .sensor-input-row input[type="range"] { flex: 1; }
+
+    .sensor-number-input {
+      width: 80px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      color: var(--bhel-gold);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: center;
+      padding: 0.35rem 0.4rem;
+      outline: none;
+      transition: var(--transition);
+    }
+
+    .sensor-number-input:focus {
+      border-color: var(--bhel-blue);
+      box-shadow: 0 0 0 3px rgba(0, 85, 165, 0.25);
+    }
+
+    /* ============================================================
+       Health Status Card (Right Panel)
+    ============================================================ */
+    .health-card {
+      border-radius: var(--radius-xl);
+      padding: 2.5rem 2rem;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      transition: var(--transition);
+      min-height: 320px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+    }
+
+    .health-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius-xl);
+      transition: var(--transition);
+    }
+
+    /* Idle state */
+    .health-card.idle {
+      background: linear-gradient(135deg, rgba(30,45,66,0.8) 0%, rgba(17,24,39,0.9) 100%);
+      border: 1.5px solid var(--border-subtle);
+    }
+
+    /* Healthy state */
+    .health-card.state-healthy {
+      background: linear-gradient(135deg, rgba(0,100,40,0.25) 0%, rgba(0,50,20,0.4) 100%);
+      border: 1.5px solid rgba(0, 230, 118, 0.4);
+      box-shadow: var(--glow-green), inset 0 1px 0 rgba(0,230,118,0.15);
+    }
+
+    /* Failure state */
+    .health-card.state-failure {
+      background: linear-gradient(135deg, rgba(120,0,20,0.3) 0%, rgba(60,0,10,0.45) 100%);
+      border: 1.5px solid rgba(255, 23, 68, 0.5);
+      box-shadow: var(--glow-red), inset 0 1px 0 rgba(255,23,68,0.15);
+      animation: failure-pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes failure-pulse {
+      0%, 100% { box-shadow: var(--glow-red), inset 0 1px 0 rgba(255,23,68,0.15); }
+      50% { box-shadow: 0 0 60px rgba(255,23,68,0.7), inset 0 1px 0 rgba(255,23,68,0.25); }
+    }
+
+    .health-emoji {
+      font-size: 4.5rem;
+      line-height: 1;
+      transition: var(--transition);
+      filter: drop-shadow(0 0 20px currentColor);
+    }
+
+    .health-status-label {
+      font-size: 1.6rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      line-height: 1.2;
+      transition: var(--transition);
+    }
+
+    .health-status-label.idle    { color: var(--text-muted); }
+    .health-status-label.healthy { color: var(--pm-green); text-shadow: 0 0 20px rgba(0,230,118,0.6); }
+    .health-status-label.failure { color: var(--pm-red);   text-shadow: 0 0 20px rgba(255,23,68,0.7); }
+
+    .health-sub-label {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      max-width: 280px;
+      line-height: 1.5;
+      transition: var(--transition);
+    }
+
+    .health-sub-label.healthy { color: rgba(0,230,118,0.8); }
+    .health-sub-label.failure { color: rgba(255,100,130,0.9); font-weight: 600; }
+
+    /* Confidence pill */
+    .confidence-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1.25rem;
+      border-radius: 50px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      transition: var(--transition);
+      opacity: 0;
+    }
+
+    .confidence-badge.visible { opacity: 1; }
+    .confidence-badge.healthy {
+      background: rgba(0,230,118,0.15);
+      color: var(--pm-green);
+      border: 1px solid rgba(0,230,118,0.35);
+    }
+    .confidence-badge.failure {
+      background: rgba(255,23,68,0.15);
+      color: var(--pm-red);
+      border: 1px solid rgba(255,23,68,0.35);
+    }
+
+    /* ============================================================
+       Gauge ring (SVG)
+    ============================================================ */
+    .gauge-wrapper {
+      position: relative;
+      width: 140px;
+      height: 140px;
+      margin: 0 auto;
+    }
+
+    .gauge-ring {
+      transform: rotate(-90deg);
+      transition: stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+                  stroke 0.35s ease;
+    }
+
+    .gauge-text {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.35rem;
+      font-weight: 700;
+      fill: var(--text-primary);
+      dominant-baseline: middle;
+      text-anchor: middle;
+    }
+
+    .gauge-sub {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.55rem;
+      fill: var(--text-secondary);
+      dominant-baseline: middle;
+      text-anchor: middle;
+    }
+
+    /* ============================================================
+       Activity Log
+    ============================================================ */
+    .activity-log {
+      background: var(--bg-surface);
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      max-height: 200px;
+      overflow-y: auto;
+      padding: 0.75rem 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+    }
+
+    .activity-log::-webkit-scrollbar { width: 4px; }
+    .activity-log::-webkit-scrollbar-track { background: transparent; }
+    .activity-log::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: 2px; }
+
+    .log-entry {
+      display: flex;
+      gap: 0.75rem;
+      padding: 0.25rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      color: var(--text-secondary);
+      animation: log-slide-in 0.3s ease;
+    }
+
+    @keyframes log-slide-in {
+      from { opacity: 0; transform: translateX(-8px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    .log-entry:last-child { border-bottom: none; }
+    .log-time  { color: var(--text-muted); flex-shrink: 0; }
+    .log-entry.log-healthy .log-status { color: var(--pm-green); }
+    .log-entry.log-failure .log-status { color: var(--pm-red); }
+
+    /* ============================================================
+       Metrics Strip
+    ============================================================ */
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-top: 1.5rem;
+    }
+
+    .metric-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 1rem;
+      text-align: center;
+    }
+
+    .metric-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--bhel-gold);
+    }
+
+    .metric-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-top: 0.25rem;
+    }
+
+    /* ============================================================
+       Loading spinner
+    ============================================================ */
+    .spinner {
+      width: 20px;
+      height: 20px;
+      border: 2px solid rgba(255,255,255,0.1);
+      border-top: 2px solid #60a5fa;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ============================================================
+       Model-not-loaded banner
+    ============================================================ */
+    .alert-model-missing {
+      background: rgba(255, 160, 0, 0.1);
+      border: 1px solid rgba(255, 160, 0, 0.3);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      color: #ffa000;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+
+    /* ============================================================
+       Page header
+    ============================================================ */
+    .page-header {
+      margin-bottom: 2rem;
+    }
+
+    .page-header h2 {
+      font-size: 1.6rem;
+      font-weight: 800;
+      margin: 0 0 0.3rem;
+      background: linear-gradient(135deg, #f0f4ff, #60a5fa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .page-header p {
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+      margin: 0;
+    }
+
+    .breadcrumb-strip {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 0.75rem;
+    }
+
+    .breadcrumb-strip a {
+      color: var(--text-secondary);
+      text-decoration: none;
+    }
+
+    .breadcrumb-strip a:hover { color: #60a5fa; }
+
+    /* ============================================================
+       Utility
+    ============================================================ */
+    .text-bhel-gold  { color: var(--bhel-gold); }
+    .text-dim        { color: var(--text-secondary); font-size: 0.8rem; }
+    .section-divider { border-top: 1px solid var(--border-subtle); margin: 1.5rem 0; }
+  </style>
+</head>
+
+<body>
+  <!-- ================================================================
+       TOP NAVIGATION
+  ================================================================ -->
+  <nav class="pm-navbar">
+    <div class="navbar-brand-group">
+      <div class="bhel-logo-badge">BHEL</div>
+      <div class="navbar-title-group">
+        <h1>MTC Portal</h1>
+        <small>CNC Predictive Maintenance System</small>
+      </div>
+    </div>
+
+    <!-- Module navigation toggle -->
+    <div class="ms-auto me-3" style="display:flex;gap:0.5rem;">
+      <a href="/dashboard" class="btn btn-outline-light btn-sm me-2" id="nav-mtc-link">Material Certificates</a>
+      <a href="/predictive_maintenance" class="btn btn-primary btn-sm active" id="nav-pm-link">Predictive Maintenance</a>
+    </div>
+
+    <div class="navbar-actions">
+      <div class="user-badge">
+        <i class="bi bi-person-circle"></i>
+        <span id="username-display">{{ username }}</span>
+      </div>
+      <a href="{{ url_for('logout') }}" class="nav-btn nav-btn-danger" id="nav-logout">
+        <i class="bi bi-box-arrow-right"></i> Logout
+      </a>
+    </div>
+  </nav>
+
+  <!-- Status bar -->
+  <div class="pm-status-bar">
+    <div class="status-indicator">
+      {% if model_loaded %}
+        <div class="status-dot"></div>
+        <span>AI Engine Online &mdash; RandomForest Model Loaded</span>
+      {% else %}
+        <div class="status-dot error"></div>
+        <span>AI Engine Offline &mdash; Model file not found</span>
+      {% endif %}
+    </div>
+    <div class="status-indicator">
+      <i class="bi bi-cpu" style="color:#60a5fa; font-size:0.85rem;"></i>
+      <span>Dataset: AI4I 2020 &bull; 10,000 samples &bull; Accuracy 98.50%</span>
+    </div>
+    <div class="status-indicator ms-auto">
+      <i class="bi bi-clock" style="color: var(--text-muted); font-size:0.85rem;"></i>
+      <span id="live-clock"></span>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MAIN CONTENT
+  ================================================================ -->
+  <main class="pm-main">
+    <!-- Breadcrumb + Header -->
+    <div class="page-header">
+      <div class="breadcrumb-strip">
+        <a href="{{ url_for('dashboard') }}"><i class="bi bi-house-door"></i> Dashboard</a>
+        <i class="bi bi-chevron-right" style="font-size:0.6rem;"></i>
+        <span style="color:#60a5fa;">Predictive Maintenance</span>
+      </div>
+      <h2>🔧 CNC Machine Health Monitor</h2>
+      <p>Adjust the live telemetry sliders below. The AI engine classifies machine health in real-time using your local RandomForest model.</p>
+    </div>
+
+    {% if not model_loaded %}
+    <div class="alert-model-missing">
+      <i class="bi bi-exclamation-triangle-fill" style="font-size:1.2rem;"></i>
+      <div>
+        <strong>Model not loaded.</strong> Run <code>python train_model.py</code> in your workspace to generate
+        <code>cnc_model.joblib</code>, then restart the Flask server.
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Two-panel grid -->
+    <div class="pm-grid">
+
+      <!-- ====================================================
+           LEFT PANEL: Live CNC Telemetry Simulator
+      ==================================================== -->
+      <div class="pm-panel" id="telemetry-panel">
+        <div class="panel-header">
+          <div class="panel-icon blue"><i class="bi bi-sliders2"></i></div>
+          <div>
+            <h2>Live CNC Telemetry Simulator</h2>
+            <p>Drag sliders to simulate real-time sensor readings</p>
+          </div>
+        </div>
+        <div class="panel-body">
+
+          <!-- Air Temperature -->
+          <div class="sensor-group">
+            <div class="sensor-label-row">
+              <span class="sensor-label"><i class="bi bi-thermometer-half" style="color:#60a5fa;"></i> &nbsp;Air Temperature [K]</span>
+              <span class="sensor-value-display" id="val-air-temp">298.1</span>
+            </div>
+            <div class="sensor-input-row">
+              <input type="range" id="slider-air-temp"
+                     min="295" max="305" step="0.1" value="298.1"
+                     oninput="syncSlider(this,'val-air-temp','num-air-temp')" />
+              <input type="number" id="num-air-temp" class="sensor-number-input"
+                     min="295" max="305" step="0.1" value="298.1"
+                     oninput="syncNumber(this,'slider-air-temp','val-air-temp')" />
+            </div>
+            <div class="sensor-range-labels"><span>295 K</span><span>305 K</span></div>
+          </div>
+
+          <!-- Process Temperature -->
+          <div class="sensor-group">
+            <div class="sensor-label-row">
+              <span class="sensor-label"><i class="bi bi-thermometer-sun" style="color:#f59e0b;"></i> &nbsp;Process Temperature [K]</span>
+              <span class="sensor-value-display" id="val-proc-temp">308.6</span>
+            </div>
+            <div class="sensor-input-row">
+              <input type="range" id="slider-proc-temp"
+                     min="305" max="315" step="0.1" value="308.6"
+                     oninput="syncSlider(this,'val-proc-temp','num-proc-temp')" />
+              <input type="number" id="num-proc-temp" class="sensor-number-input"
+                     min="305" max="315" step="0.1" value="308.6"
+                     oninput="syncNumber(this,'slider-proc-temp','val-proc-temp')" />
+            </div>
+            <div class="sensor-range-labels"><span>305 K</span><span>315 K</span></div>
+          </div>
+
+          <!-- Rotational Speed -->
+          <div class="sensor-group">
+            <div class="sensor-label-row">
+              <span class="sensor-label"><i class="bi bi-arrow-repeat" style="color:#a78bfa;"></i> &nbsp;Rotational Speed [rpm]</span>
+              <span class="sensor-value-display" id="val-speed">1551</span>
+            </div>
+            <div class="sensor-input-row">
+              <input type="range" id="slider-speed"
+                     min="1000" max="2900" step="1" value="1551"
+                     oninput="syncSlider(this,'val-speed','num-speed')" />
+              <input type="number" id="num-speed" class="sensor-number-input"
+                     min="1000" max="2900" step="1" value="1551"
+                     oninput="syncNumber(this,'slider-speed','val-speed')" />
+            </div>
+            <div class="sensor-range-labels"><span>1000 rpm</span><span>2900 rpm</span></div>
+          </div>
+
+          <!-- Torque -->
+          <div class="sensor-group">
+            <div class="sensor-label-row">
+              <span class="sensor-label"><i class="bi bi-lightning-charge" style="color:#34d399;"></i> &nbsp;Torque [Nm]</span>
+              <span class="sensor-value-display" id="val-torque">42.8</span>
+            </div>
+            <div class="sensor-input-row">
+              <input type="range" id="slider-torque"
+                     min="3" max="75" step="0.1" value="42.8"
+                     oninput="syncSlider(this,'val-torque','num-torque')" />
+              <input type="number" id="num-torque" class="sensor-number-input"
+                     min="3" max="75" step="0.1" value="42.8"
+                     oninput="syncNumber(this,'slider-torque','val-torque')" />
+            </div>
+            <div class="sensor-range-labels"><span>3 Nm</span><span>75 Nm</span></div>
+          </div>
+
+          <!-- Tool Wear -->
+          <div class="sensor-group">
+            <div class="sensor-label-row">
+              <span class="sensor-label"><i class="bi bi-tools" style="color:#fb923c;"></i> &nbsp;Tool Wear [min]</span>
+              <span class="sensor-value-display" id="val-tool-wear">0</span>
+            </div>
+            <div class="sensor-input-row">
+              <input type="range" id="slider-tool-wear"
+                     min="0" max="250" step="1" value="0"
+                     oninput="syncSlider(this,'val-tool-wear','num-tool-wear')" />
+              <input type="number" id="num-tool-wear" class="sensor-number-input"
+                     min="0" max="250" step="1" value="0"
+                     oninput="syncNumber(this,'slider-tool-wear','val-tool-wear')" />
+            </div>
+            <div class="sensor-range-labels"><span>0 min</span><span>250 min</span></div>
+          </div>
+
+          <!-- Reset button -->
+          <div class="section-divider"></div>
+          <button class="nav-btn nav-btn-outline w-100" id="btn-reset-sliders" onclick="resetSliders()">
+            <i class="bi bi-arrow-counterclockwise"></i> Reset to Default Values
+          </button>
+        </div>
+      </div>
+
+      <!-- ====================================================
+           RIGHT PANEL: AI Health Gauge
+      ==================================================== -->
+      <div style="display:flex; flex-direction:column; gap:1.5rem;">
+
+        <!-- Health Status Card -->
+        <div class="pm-panel" id="health-panel">
+          <div class="panel-header">
+            <div class="panel-icon amber"><i class="bi bi-activity"></i></div>
+            <div>
+              <h2>AI Real-Time Health Gauge</h2>
+              <p>Machine status updates instantly on slider change</p>
+            </div>
+            <div class="spinner ms-auto" id="api-spinner"></div>
+          </div>
+          <div class="panel-body" style="padding-top:1rem;">
+
+            <div class="health-card idle" id="health-card">
+              <div class="health-emoji" id="health-emoji">⚙️</div>
+              <div class="health-status-label idle" id="health-label">Awaiting Input…</div>
+              <div class="health-sub-label" id="health-sublabel">
+                Adjust the telemetry sliders to begin real-time analysis.
+              </div>
+              <div class="confidence-badge" id="confidence-badge">
+                <i class="bi bi-bar-chart-fill"></i>
+                <span id="confidence-text">–</span>
+              </div>
+            </div>
+
+            <!-- Confidence gauge ring -->
+            <div style="margin-top:1.5rem; display:flex; justify-content:center; align-items:center; gap:2rem; flex-wrap:wrap;">
+              <div>
+                <div class="gauge-wrapper">
+                  <svg width="140" height="140" viewBox="0 0 140 140">
+                    <!-- Track -->
+                    <circle cx="70" cy="70" r="58" fill="none"
+                            stroke="rgba(255,255,255,0.06)" stroke-width="10" />
+                    <!-- Progress ring -->
+                    <circle cx="70" cy="70" r="58" fill="none"
+                            stroke="#60a5fa" stroke-width="10"
+                            stroke-linecap="round"
+                            stroke-dasharray="364.4"
+                            stroke-dashoffset="364.4"
+                            class="gauge-ring"
+                            id="gauge-ring" />
+                    <!-- Text -->
+                    <text x="70" y="66" class="gauge-text" id="gauge-pct">–%</text>
+                    <text x="70" y="83" class="gauge-sub">CONFIDENCE</text>
+                  </svg>
+                </div>
+                <div style="text-align:center; font-size:0.7rem; color:var(--text-muted); margin-top:0.4rem;">AI Confidence</div>
+              </div>
+
+              <div style="display:flex; flex-direction:column; gap:0.75rem;">
+                <div class="metric-card" style="min-width:130px;">
+                  <div class="metric-value" id="stat-calls">0</div>
+                  <div class="metric-label">API Calls</div>
+                </div>
+                <div class="metric-card">
+                  <div class="metric-value" id="stat-failures">0</div>
+                  <div class="metric-label">Failures Detected</div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Activity Log -->
+        <div class="pm-panel" id="log-panel">
+          <div class="panel-header">
+            <div class="panel-icon blue"><i class="bi bi-journal-code"></i></div>
+            <div>
+              <h2>Prediction Activity Log</h2>
+              <p>Live stream of classification events</p>
+            </div>
+            <button class="nav-btn nav-btn-outline ms-auto" onclick="clearLog()" id="btn-clear-log"
+                    style="font-size:0.72rem; padding:0.3rem 0.7rem;">
+              <i class="bi bi-trash3"></i> Clear
+            </button>
+          </div>
+          <div class="panel-body" style="padding-top:0.75rem;">
+            <div class="activity-log" id="activity-log">
+              <div class="log-entry">
+                <span class="log-time">--:--:--</span>
+                <span class="log-status" style="color:var(--text-muted);">INIT</span>
+                <span>System ready. Awaiting telemetry input.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- end right column -->
+    </div><!-- end pm-grid -->
+
+  </main><!-- end pm-main -->
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    /* ==============================================================
+       CONSTANTS & STATE
+    ============================================================== */
+    const DEFAULTS = {
+      'slider-air-temp':  298.1,
+      'slider-proc-temp': 308.6,
+      'slider-speed':     1551,
+      'slider-torque':    42.8,
+      'slider-tool-wear': 0,
+    };
+
+    let debounceTimer = null;
+    let totalCalls    = 0;
+    let totalFailures = 0;
+    const DEBOUNCE_MS = 220;   // fire prediction 220ms after last slider move
+
+    /* ==============================================================
+       LIVE CLOCK
+    ============================================================== */
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('live-clock').textContent =
+        now.toLocaleTimeString('en-IN', { hour12: false });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    /* ==============================================================
+       SLIDER SYNC HELPERS
+    ============================================================== */
+    function updateSliderFill(slider) {
+      const min = parseFloat(slider.min), max = parseFloat(slider.max);
+      const val = parseFloat(slider.value);
+      const pct = ((val - min) / (max - min)) * 100;
+      slider.style.background =
+        `linear-gradient(90deg, var(--bhel-blue) ${pct}%, var(--bg-input) ${pct}%)`;
+    }
+
+    function syncSlider(slider, labelId, numberId) {
+      const v = parseFloat(slider.value);
+      document.getElementById(labelId).textContent = v;
+      document.getElementById(numberId).value      = v;
+      updateSliderFill(slider);
+      schedulePredict();
+    }
+
+    function syncNumber(input, sliderId, labelId) {
+      let v = parseFloat(input.value);
+      const min = parseFloat(input.min), max = parseFloat(input.max);
+      v = Math.max(min, Math.min(max, v));
+      const slider = document.getElementById(sliderId);
+      slider.value = v;
+      document.getElementById(labelId).textContent = v;
+      updateSliderFill(slider);
+      schedulePredict();
+    }
+
+    function resetSliders() {
+      Object.entries(DEFAULTS).forEach(([id, val]) => {
+        const slider = document.getElementById(id);
+        slider.value = val;
+        const labelId = 'val-' + id.replace('slider-', '');
+        const numberId = 'num-' + id.replace('slider-', '');
+        document.getElementById(labelId).textContent = val;
+        document.getElementById(numberId).value      = val;
+        updateSliderFill(slider);
+      });
+      schedulePredict();
+    }
+
+    // Initialise all slider fills on page load
+    document.querySelectorAll('input[type="range"]').forEach(updateSliderFill);
+
+    /* ==============================================================
+       PREDICTION ENGINE
+    ============================================================== */
+    function schedulePredict() {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(runPredict, DEBOUNCE_MS);
+    }
+
+    async function runPredict() {
+      const payload = {
+        air_temp:     parseFloat(document.getElementById('slider-air-temp').value),
+        process_temp: parseFloat(document.getElementById('slider-proc-temp').value),
+        speed:        parseFloat(document.getElementById('slider-speed').value),
+        torque:       parseFloat(document.getElementById('slider-torque').value),
+        tool_wear:    parseFloat(document.getElementById('slider-tool-wear').value),
+      };
+
+      // Show spinner
+      document.getElementById('api-spinner').style.display = 'block';
+
+      try {
+        const resp = await fetch('/predict_health', {
+          method:  'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body:    JSON.stringify(payload),
+        });
+
+        if (!resp.ok) {
+          const err = await resp.json();
+          logEntry('ERROR', err.error || 'Server error', 'idle');
+          return;
+        }
+
+        const data = await resp.json();
+        totalCalls++;
+        document.getElementById('stat-calls').textContent = totalCalls;
+
+        if (data.prediction === 1) {
+          totalFailures++;
+          document.getElementById('stat-failures').textContent = totalFailures;
+        }
+
+        updateHealthCard(data);
+        updateGauge(data.confidence);
+        logEntry(data.status.toUpperCase(), `Confidence: ${data.confidence}%`, data.prediction === 0 ? 'healthy' : 'failure');
+
+      } catch (err) {
+        logEntry('ERROR', err.message, 'idle');
+      } finally {
+        document.getElementById('api-spinner').style.display = 'none';
+      }
+    }
+
+    /* ==============================================================
+       HEALTH CARD UPDATE
+    ============================================================== */
+    function updateHealthCard(data) {
+      const card        = document.getElementById('health-card');
+      const emoji       = document.getElementById('health-emoji');
+      const label       = document.getElementById('health-label');
+      const sublabel    = document.getElementById('health-sublabel');
+      const confBadge   = document.getElementById('confidence-badge');
+      const confText    = document.getElementById('confidence-text');
+
+      // Remove all state classes
+      card.classList.remove('idle', 'state-healthy', 'state-failure');
+      label.classList.remove('idle', 'healthy', 'failure');
+      sublabel.classList.remove('healthy', 'failure');
+      confBadge.classList.remove('visible', 'healthy', 'failure');
+
+      if (data.prediction === 0) {
+        // HEALTHY
+        card.classList.add('state-healthy');
+        emoji.textContent = '🟢';
+        label.textContent = 'MACHINE HEALTHY';
+        label.classList.add('healthy');
+        sublabel.textContent = 'Normal Operating Conditions — All parameters within safe threshold.';
+        sublabel.classList.add('healthy');
+        confBadge.classList.add('visible', 'healthy');
+        confText.textContent = `Confidence: ${data.confidence}%`;
+      } else {
+        // FAILURE
+        card.classList.add('state-failure');
+        emoji.textContent = '🔴';
+        label.textContent = 'CRITICAL WARNING';
+        label.classList.add('failure');
+        sublabel.textContent = 'Predictive Breakdown Imminent! Schedule Tool Replacement Immediately.';
+        sublabel.classList.add('failure');
+        confBadge.classList.add('visible', 'failure');
+        confText.textContent = `Confidence: ${data.confidence}%`;
+      }
+    }
+
+    /* ==============================================================
+       GAUGE RING UPDATE
+    ============================================================== */
+    function updateGauge(confidence) {
+      const ring       = document.getElementById('gauge-ring');
+      const pctText    = document.getElementById('gauge-pct');
+      const circumference = 364.4; // 2 * π * 58
+      const offset = circumference - (confidence / 100) * circumference;
+      ring.style.strokeDashoffset = offset;
+      pctText.textContent = confidence + '%';
+
+      // Color the ring based on the health state
+      const card = document.getElementById('health-card');
+      if (card.classList.contains('state-healthy')) {
+        ring.style.stroke = 'var(--pm-green)';
+      } else if (card.classList.contains('state-failure')) {
+        ring.style.stroke = 'var(--pm-red)';
+      } else {
+        ring.style.stroke = '#60a5fa';
+      }
+    }
+
+    /* ==============================================================
+       ACTIVITY LOG
+    ============================================================== */
+    function logEntry(status, message, type) {
+      const log = document.getElementById('activity-log');
+      const now = new Date().toLocaleTimeString('en-IN', { hour12: false });
+      const div = document.createElement('div');
+      div.className = `log-entry log-${type}`;
+      div.innerHTML =
+        `<span class="log-time">${now}</span>` +
+        `<span class="log-status">${status}</span>` +
+        `<span>${message}</span>`;
+      log.insertBefore(div, log.firstChild);
+      // Keep at most 50 entries
+      while (log.children.length > 50) log.removeChild(log.lastChild);
+    }
+
+    function clearLog() {
+      document.getElementById('activity-log').innerHTML =
+        '<div class="log-entry"><span class="log-time">--:--:--</span>' +
+        '<span class="log-status" style="color:var(--text-muted);">CLEAR</span>' +
+        '<span>Log cleared.</span></div>';
+    }
+
+    /* ==============================================================
+       AUTO-RUN on page load to show an initial prediction
+    ============================================================== */
+    window.addEventListener('load', () => {
+      setTimeout(runPredict, 400);
+    });
+  </script>
+</body>
+</html>

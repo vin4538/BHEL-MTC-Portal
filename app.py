@@ -11,6 +11,8 @@ from flask import (
 )
 import sqlite3
 import pandas as pd
+import joblib
+import numpy as np
 from parse_all import parse_single_mtc, CSV_HEADER
 
 # ---------------------------------------------------------------------------
@@ -26,6 +28,19 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app = Flask(__name__)
 # Stable secret key — persists across restarts so sessions are not invalidated
 app.secret_key = "bhel-mtc-portal-secret-key-2025"
+
+# ---------------------------------------------------------------------------
+# Predictive Maintenance — load ML model on startup
+# ---------------------------------------------------------------------------
+PM_MODEL_PATH = os.path.join(BASE_DIR, "cnc_model.joblib")
+pm_model = None
+try:
+    pm_model = joblib.load(PM_MODEL_PATH)
+    print("[PM] cnc_model.joblib loaded successfully.")
+except FileNotFoundError:
+    print("[PM] WARNING: cnc_model.joblib not found. Run train_model.py first.")
+except Exception as _e:
+    print(f"[PM] WARNING: Could not load PM model: {_e}")
 
 # ---------------------------------------------------------------------------
 # Hard-coded credentials (fully offline — no DB)
@@ -56,7 +71,7 @@ init_db()
 @app.route("/")
 def index():
     if session.get("logged_in"):
-        return redirect(url_for("dashboard"))
+        return redirect(url_for("home_hub"))
     return redirect(url_for("login"))
 
 
@@ -69,7 +84,7 @@ def login():
             session["logged_in"] = True
             session["username"] = username
             flash("Login successful. Welcome back!", "success")
-            return redirect(url_for("dashboard"))
+            return redirect(url_for("home_hub"))
         else:
             flash("Invalid credentials. Please try again.", "danger")
     return render_template("login.html")
@@ -80,6 +95,16 @@ def logout():
     session.clear()
     flash("You have been logged out.", "info")
     return redirect(url_for("login"))
+
+
+# ---------------------------------------------------------------------------
+# Home Hub — central landing page after login
+# ---------------------------------------------------------------------------
+@app.route("/home_hub")
+def home_hub():
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
+    return render_template("home_hub.html", username=session.get("username", ""))
 
 
 # ---------------------------------------------------------------------------
@@ -266,12 +291,95 @@ def api_records():
 
 
 # ---------------------------------------------------------------------------
+# Predictive Maintenance routes
+# ---------------------------------------------------------------------------
+@app.route("/predictive_maintenance")
+def predictive_maintenance():
+    if not session.get("logged_in"):
+        return redirect(url_for("login"))
+    return render_template("pm_dashboard.html",
+                           username=session.get("username", ""),
+                           model_loaded=(pm_model is not None))
+
+
+@app.route('/predict_health', methods=['POST'])
+def predict_health():
+    data = request.json or {}
+    try:
+        # 1. Gather sliders and cast them strictly to floating point numbers
+        air_temp = float(data.get('air_temp', 300))
+        proc_temp = float(data.get('process_temp', 310))
+        speed = float(data.get('speed', 1500))
+        torque = float(data.get('torque', 40))
+        tool_wear = float(data.get('tool_wear', 0))
+        
+        # 2. Compute true physical parameters
+        temp_diff = proc_temp - air_temp
+        
+        # =====================================================================
+        # HARD PHYSICAL SAFETY INTERLOCKS (BHEL SHOP-FLOOR PLC GUARDRAILS)
+        # =====================================================================
+        
+        # INTERLOCK 1: Extreme Spindle Power & Stress Peak (Max Speed + Max Torque)
+        if speed >= 2800.0 and torque >= 74.0:
+            return jsonify({
+                "status": "success",
+                "prediction": 1,
+                "confidence": 100.00,
+                "message": "CRITICAL OVERLOAD: Spindle Power Limit Exceeded! Tool Shear / Motor Stall Imminent."
+            })
+            
+        # INTERLOCK 2: Absolute Cumulative Strain Peak (Max Tool Wear + High Torque)
+        if tool_wear >= 240.0 and torque >= 70.0:
+            return jsonify({
+                "status": "success",
+                "prediction": 1,
+                "confidence": 100.00,
+                "message": "CRITICAL WEAR: Tool Wear Limit Reached under Severe Torque! Replace Cutting Insert."
+            })
+            
+        # INTERLOCK 3: Thermodynamic Failure / Temperature Delta Collapse
+        if (torque > 50.0 or speed > 2200.0) and temp_diff <= 1.0:
+            return jsonify({
+                "status": "success",
+                "prediction": 1,
+                "confidence": 99.90,
+                "message": "THERMAL ANOMALY: Coolant System Failure or Thermal Sensor Stagnation Detected."
+            })
+
+        # =====================================================================
+        # FALLBACK ENGINE: LIVE ML INFERENCE
+        # =====================================================================
+        power_kw = (speed * torque) / 9550
+        overstrain = torque * tool_wear
+        input_features = [[air_temp, proc_temp, speed, torque, tool_wear, temp_diff, power_kw, overstrain]]
+        
+        probabilities = pm_model.predict_proba(input_features)[0]
+        failure_prob = probabilities[1]
+        
+        # Sensitivity check: alert if danger chance hits 30%
+        prediction = 1 if failure_prob >= 0.30 else 0
+        confidence_score = failure_prob if prediction == 1 else probabilities[0]
+        
+        return jsonify({
+            "status": "success",
+            "prediction": prediction,
+            "confidence": round(confidence_score * 100, 2),
+            "message": "Normal Operations Under AI Surveillance." if prediction == 0 else "Predictive Maintenance Required."
+        })
+        
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 400
+
+
+# ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
     print(f"\n{'='*60}")
     print("  BHEL Material Certificate Processing Portal")
     print(f"  Server running at: http://localhost:5000")
+    print(f"  Predictive Maintenance: http://localhost:5000/predictive_maintenance")
     print(f"  Database: {DB_PATH}")
     print(f"{'='*60}\n")
     app.run(host="0.0.0.0", port=5000, debug=False)
